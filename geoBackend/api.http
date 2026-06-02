@@ -1,0 +1,175 @@
+@baseUrl = http://localhost:8000
+@email = test@example.com
+@password = password
+
+# ==========================================
+# 1. AUTHENTICATION (Run these first!)
+# ==========================================
+
+### Get CSRF Cookie (RUN THIS FIRST)
+# This tells Laravel to initialize a session and send a cookie to VS Code.
+GET {{baseUrl}}/sanctum/csrf-cookie
+Accept: application/json
+
+###
+
+### Login (RUN THIS SECOND)
+# This authenticates the session cookie.
+POST {{baseUrl}}/login
+Accept: application/json
+Content-Type: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+
+{
+    "email": "{{email}}",
+    "password": "{{password}}"
+}
+
+###
+
+### Get Current User Profile
+# Verifies you are logged in successfully.
+GET {{baseUrl}}/api/user
+Accept: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
+###
+
+# ==========================================
+# 2. COLLECTIONS
+# ==========================================
+
+### Get All Collections
+### Get All Collections
+GET {{baseUrl}}/api/collections
+Accept: application/json
+Referer: http://localhost:5173
+
+
+###
+
+### Create a New Collection
+POST {{baseUrl}}/api/collections
+Accept: application/json
+Content-Type: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
+
+{
+    "title": "My Dream Vacation",
+    "description": "Places I want to visit in 2026"
+}
+
+###
+
+### Get a Specific Collection (with its ordered facts)
+# Replace '1' with an actual Collection ID from your database
+GET {{baseUrl}}/api/collections/1
+Accept: application/json
+Referer: http://localhost:5173
+
+###
+
+### Update a Collection
+# Replace '1' with an actual Collection ID
+PUT {{baseUrl}}/api/collections/1
+Accept: application/json
+Content-Type: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
+
+{
+    "title": "My Updated Vacation Title",
+    "description": "Updated description"
+}
+
+###
+
+### Reorder Facts in a Collection (The Drag & Drop route)
+# Replace '1' with an actual Collection ID
+PATCH {{baseUrl}}/api/collections/1/reorder
+Accept: application/json
+Content-Type: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
+
+{
+    "fact_ids": [3, 1, 2, 5, 4] 
+}
+
+###
+
+### Delete a Collection
+# Replace '1' with an actual Collection ID
+DELETE {{baseUrl}}/api/collections/1
+Accept: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
+
+###
+
+# ==========================================
+# 3. SAVED FACTS
+# ==========================================
+
+### Get All Saved Facts (for the current user)
+GET {{baseUrl}}/api/saved-facts
+Accept: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
+
+###
+
+### Create a New Saved Fact
+# Ensure collection_id is a valid ID from your database
+POST {{baseUrl}}/api/saved-facts
+Accept: application/json
+Content-Type: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
+
+{
+    "collection_id": 10,
+    "city_name": "Paris",
+    "latitude": 48.8566,
+    "longitude": 2.3522,
+    "fact_title": "Eiffel Tower",
+    "fact_snippet": "Built in 1889, it is the tallest structure in Paris.",
+    "display_order": 6
+}
+
+###
+
+### Update a Saved Fact
+# Replace '1' with an actual Fact ID
+PUT {{baseUrl}}/api/saved-facts/31
+Accept: application/json
+Content-Type: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
+
+{
+    "fact_title": "Eiffel Tower (Updated)",
+    "fact_snippet": "Updated historical snippet here."
+}
+
+###
+
+### Delete a Saved Fact
+# Replace '1' with an actual Fact ID
+DELETE {{baseUrl}}/api/saved-facts/31
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
+Accept: application/json
+
+###
+
+# ==========================================
+# 4. LOGOUT
+# ==========================================
+
+### Logout
+POST {{baseUrl}}/logout
+Accept: application/json
+X-XSRF-TOKEN: eyJpdiI6Iko0OW56WmVnQ1JOYWljdzVOejM4cnc9PSIsInZhbHVlIjoiMUtPaHQzd2o1R25Cb0NmK0ZNTEFUd1lTOW5OWVZFWmZwbTZSS0R4WVd1c2tnRlBCaXlGSzZ4UVp5ZlFTalRlNVlWdVhFNGR6bm93Snh5N01uT1J1eUY5V0M4a0NzeTlCVWpLcDdPQUVQWFVXQSt4VWNFYm5QdG1HUEtpR2xWbGEiLCJtYWMiOiI1NjVhNTI4YjFlNjlkMWYwYjFkODRiMzkyNzE2YTM3NWUzZGZjZWI2YWQ3NjkxOTk0ZmRiMmU1ZThhOTIxMjk4IiwidGFnIjoiIn0=
+Referer: http://localhost:5173
