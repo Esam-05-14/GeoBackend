@@ -2,8 +2,9 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
+import MapExplorer from './pages/MapExplorer';
 
-const TempMap = () => <div className="p-8 text-2xl font-bold">🗺️ The Map goes here!</div>;
+
 
 export default function App() {
   return (
@@ -14,7 +15,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/login" replace />} />
 
           <Route element={<ProtectedRoute />}>
-            <Route path="/map" element={<TempMap />} />
+            <Route path="/map" element={<MapExplorer />} />
           </Route>
         </Routes>
       </BrowserRouter>

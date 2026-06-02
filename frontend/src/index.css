@@ -1,1 +1,39 @@
 @import "tailwindcss";
+@import "mapbox-gl/dist/mapbox-gl.css"; 
+/* Required for Mapbox to work */
+
+:root {
+  --gold: #C9A84C;
+  --gold-light: #E8C97A;
+  --navy: #0D1B2A;
+  --navy-mid: #1A2E45;
+  --parchment: #F5EDD6;
+}
+
+/* Custom Pin Styling from your Mockup */
+.pin-head {
+  width: 16px; height: 16px;
+  background: var(--gold);
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 0 0 3px rgba(201,168,76,0.3), 0 2px 8px rgba(0,0,0,0.4);
+  border: 2px solid rgba(255,255,255,0.2);
+}
+
+.pin-ripple {
+  position: absolute;
+  top: 0; left: 0;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: rgba(201,168,76,0.2);
+  animation: ripple 2.5s ease-out infinite;
+}
+
+@keyframes ripple {
+  0% { transform: scale(1) rotate(-45deg); opacity: 0.8; }
+  100% { transform: scale(3) rotate(-45deg); opacity: 0; }
+}
+
+/* Scrollbar hiding for sidebar */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
