@@ -16,6 +16,21 @@ class CollectionsController extends Controller
         
         return response()->json($collections, 200);
     }
+    public function show(Request $request, string $id)
+{
+    $collection = Collection::findOrFail($id);
+
+    if ($collection->user_id !== $request->user()->id) {
+        return response()->json(['message' => 'Unauthorized access'], 403);
+    }
+
+    // Load the related facts, sorted by your drag-and-drop display order
+    $collection->load(['savedFacts' => function ($query) {
+        $query->orderBy('display_order', 'asc');
+    }]);
+
+    return response()->json($collection, 200);
+}
 
     /**
      * Store a newly created resource in storage.
@@ -55,7 +70,7 @@ class CollectionsController extends Controller
             return response()->json(['message' => 'Unauthorized access'], 403);
         }
 
-        // Fixed syntax: ->update() instead of ::update()
+        
         // No need to pass user_id again, it's already there
         $collection->update($validated);
 
@@ -64,6 +79,30 @@ class CollectionsController extends Controller
             'data' => $collection
         ], 200);
     }
+
+    public function reorder(Request $request, string $id)
+{
+    $collection = Collection::findOrFail($id);
+
+    // Authorization check
+    if ($collection->user_id !== $request->user()->id) {
+        return response()->json(['message' => 'Unauthorized'], 403);
+    }
+
+    $validated = $request->validate([
+        'fact_ids' => 'required|array',
+        'fact_ids.*' => 'integer|exists:saved_facts,id'
+    ]);
+
+    // Loop through the ordered IDs sent by React and update their position
+    foreach ($validated['fact_ids'] as $index => $factId) {
+        \App\Models\SavedFact::where('id', $factId)
+            ->where('collection_id', $collection->id)
+            ->update(['display_order' => $index]);
+    }
+
+    return response()->json(['message' => 'Order updated successfully'], 200);
+}
 
     /**
      * Remove the specified resource from storage.

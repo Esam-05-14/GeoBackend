@@ -18,5 +18,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     // Full CRUD endpoints protected by authentication
     Route::resource('collections', CollectionsController::class);
     Route::resource('saved-facts', SavedFactController::class);
+
+    Route::patch('collections/{id}/reorder', [CollectionsController::class, 'reorder']);
     
 });
