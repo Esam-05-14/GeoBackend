@@ -1,9 +1,9 @@
 import { useState } from 'react';
-
 import Map, { Marker, type ViewStateChangeEvent } from 'react-map-gl/mapbox';
 import { Globe, Search, ChevronDown, Plus, Minus, Crosshair, Layers, X, Users, Landmark, Star, Scroll, Bookmark } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-
+import { useQuery, useMutation } from '@tanstack/react-query';
+import axios from '../axios'; // Your custom axios instance
 
 
 // Define the shape of our map data
@@ -35,6 +35,46 @@ const DUMMY_CITIES: CityFact[] = [
 export default function MapExplorer() {
     const { user } = useAuth();
     const [selectedCity, setSelectedCity] = useState<CityFact | null>(null);
+
+    const [selectedCollectionId, setSelectedCollectionId] = useState<string>('');
+
+    // Fetch the user's collections from Laravel
+    const { data: collections, isLoading: loadingCollections } = useQuery({
+        queryKey: ['collections'],
+        queryFn: async () => {
+            const response = await axios.get('/api/collections');
+            return response.data;
+        }
+    });
+
+    // The mutation to save a new fact to Laravel
+    const saveFactMutation = useMutation({
+        mutationFn: async (factData: any) => {
+            const response = await axios.post('/api/saved-facts', factData);
+            return response.data;
+        },
+        onSuccess: () => {
+            alert('Discovery saved successfully! 🌍');
+            setSelectedCity(null); // Close the sidebar
+        },
+        onError: (error: any) => {
+            alert('Failed to save: ' + (error.response?.data?.message || error.message));
+        }
+    });
+
+    const handleSaveFact = () => {
+        if (!selectedCity || !selectedCollectionId) return;
+
+        saveFactMutation.mutate({
+            collection_id: selectedCollectionId,
+            city_name: selectedCity.name,
+            latitude: selectedCity.latitude,
+            longitude: selectedCity.longitude,
+            fact_title: `Discovered: ${selectedCity.name}`,
+            fact_snippet: selectedCity.fact,
+            display_order: 0 // Default order, we can update this later
+        });
+    };
     
     // Mapbox starting viewport
     const [viewState, setViewState] = useState({
@@ -166,16 +206,31 @@ export default function MapExplorer() {
                             <div className="mb-4 mt-auto">
                                 <label className="block text-xs tracking-widest uppercase mb-2 text-[#F5EDD6]/40">Save to Collection</label>
                                 <div className="relative mb-3">
-                                    <select className="w-full appearance-none cursor-pointer pr-8 bg-[#1A2E45]/80 border border-[#C9A84C]/25 text-[#F5EDD6] text-sm rounded-lg px-3 py-2 outline-none focus:border-[#C9A84C]">
-                                        <option>— Choose a collection —</option>
-                                        <option>🏰 European Castles</option>
-                                        <option>✈️ Places I Want To Visit</option>
+                                    <select 
+                                        value={selectedCollectionId}
+                                        onChange={(e) => setSelectedCollectionId(e.target.value)}
+                                        className="w-full appearance-none cursor-pointer pr-8 bg-[#1A2E45]/80 border border-[#C9A84C]/25 text-[#F5EDD6] text-sm rounded-lg px-3 py-2 outline-none focus:border-[#C9A84C]"
+                                    >
+                                        <option value="">— Choose a collection —</option>
+                                        {loadingCollections ? (
+                                            <option disabled>Loading...</option>
+                                        ) : (
+                                            collections?.map((col: any) => (
+                                                <option key={col.id} value={col.id}>
+                                                    📁 {col.title}
+                                                </option>
+                                            ))
+                                        )}
                                     </select>
                                     <ChevronDown size={14} color="rgba(201,168,76,0.5)" className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 </div>
-                                <button className="w-full flex items-center justify-center gap-2 bg-gradient-to-br from-[#C9A84C] to-[#E8C97A] text-[#0D1B2A] font-bold text-xs tracking-widest uppercase rounded-lg px-4 py-2.5 hover:-translate-y-[1px] hover:shadow-[0_6px_20px_rgba(201,168,76,0.35)] transition-all">
+                                <button 
+                                    onClick={handleSaveFact}
+                                    disabled={!selectedCollectionId || saveFactMutation.isPending}
+                                    className="w-full flex items-center justify-center gap-2 bg-gradient-to-br from-[#C9A84C] to-[#E8C97A] text-[#0D1B2A] font-bold text-xs tracking-widest uppercase rounded-lg px-4 py-2.5 hover:-translate-y-[1px] hover:shadow-[0_6px_20px_rgba(201,168,76,0.35)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
                                     <Bookmark size={14} />
-                                    Save Discovery
+                                    {saveFactMutation.isPending ? 'Saving...' : 'Save Discovery'}
                                 </button>
                             </div>
                         </div>
