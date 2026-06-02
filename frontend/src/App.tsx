@@ -4,6 +4,8 @@ import { AuthProvider } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import MapExplorer from './pages/MapExplorer';
+import MyCollections from './pages/MyCollections';
+import CollectionDetail from './pages/CollectionDetails';
 
 // 2. Create the client
 const queryClient = new QueryClient(); 
@@ -20,6 +22,8 @@ export default function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route path="/map" element={<MapExplorer />} />
+              <Route path='/collections' element={<MyCollections/>}/>
+              <Route path='/collections/:id' element={<CollectionDetail/>}/>
             </Route>
           </Routes>
         </BrowserRouter>

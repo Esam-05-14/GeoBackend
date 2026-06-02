@@ -4,6 +4,7 @@ import { Globe, Search, ChevronDown, Plus, Minus, Crosshair, Layers, X, Users, L
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import axios from '../axios'; // Your custom axios instance
+import { Link } from 'react-router-dom';
 
 
 // Define the shape of our map data
@@ -107,7 +108,7 @@ export default function MapExplorer() {
                 </div>
 
                 <div className="flex items-center gap-4">
-                    <button className="text-xs tracking-widest uppercase text-[#F5EDD6]/60 hover:text-[#F5EDD6] transition">My Collections</button>
+                    <Link to='/collections' className="text-xs tracking-widest uppercase text-[#F5EDD6]/60 hover:text-[#F5EDD6] transition">My Collections</Link>
                     <div className="flex items-center gap-2 cursor-pointer">
                         <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${user?.name || 'U'}&backgroundColor=1A2E45&textColor=C9A84C`} className="w-8 h-8 rounded-full border border-[#C9A84C]/30" alt="Avatar"/>
                         <ChevronDown size={14} color="rgba(201,168,76,0.5)" />
