@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import axios from '../axios';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { Link } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 interface CityFact {
     id?: number;
@@ -21,6 +22,7 @@ interface CityFact {
 export default function MapExplorer() {
     const { user } = useAuth();
     const mapRef = useRef<MapRef>(null);
+    const location = useLocation();
     
     // UI & Map State
     const [selectedCity, setSelectedCity] = useState<CityFact | null>(null);
@@ -181,6 +183,36 @@ export default function MapExplorer() {
         });
 
     };
+
+    // --- NEW: INTERCEPT NAVIGATION STATE FROM COLLECTIONS ---
+    useEffect(() => {
+        if (location.state?.flyToFact) {
+            const fact = location.state.flyToFact;
+            
+            // 1. Populate the sidebar instantly
+            setSelectedCity({
+                name: fact.city_name,
+                country: 'Saved Discovery',
+                latitude: Number(fact.latitude),
+                longitude: Number(fact.longitude),
+                photo: fact.photo_url || 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=700&auto=format&fit=crop&q=80',
+                fact: fact.fact_snippet
+            });
+
+            // 2. Wait 500ms for the Map to physically mount into the DOM, then fly to it
+            setTimeout(() => {
+                mapRef.current?.flyTo({
+                    center: [Number(fact.longitude), Number(fact.latitude)],
+                    zoom: 13,
+                    duration: 3000, // 3-second cinematic flight
+                    essential: true
+                });
+            }, 500);
+
+            // 3. Clean up the history state so it doesn't re-trigger if the user refreshes the page
+            window.history.replaceState({}, document.title);
+        }
+    }, [location.state]);
 
     return (
         <div className="h-screen w-full overflow-hidden bg-[#0D1B2A] flex flex-col font-sans">

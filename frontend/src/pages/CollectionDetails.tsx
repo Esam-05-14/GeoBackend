@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowLeft, MapPin, Trash2, Info, X, Scroll } from 'lucide-react';
+import { ArrowLeft, MapPin, Trash2, Info, X, Scroll, MapIcon } from 'lucide-react';
 import axios from '../axios';
 
 // --- THE SORTABLE CARD COMPONENT ---
@@ -75,6 +75,9 @@ function SortableFactCard({ fact, index, onDelete, onView }: { fact: any, index:
 
 // --- THE MAIN PAGE COMPONENT ---
 export default function CollectionDetail() {
+
+    const navigate = useNavigate();
+
     const { id } = useParams();
     const queryClient = useQueryClient();
     
@@ -223,6 +226,14 @@ export default function CollectionDetail() {
                             <p className="text-[#F5EDD6]/80 text-[0.95rem] leading-relaxed max-h-[30vh] overflow-y-auto pr-2 no-scrollbar">
                                 {selectedFact.fact_snippet}
                             </p>
+                            
+                            <button 
+                                onClick={() => navigate('/map', { state: { flyToFact: selectedFact } })}
+                                className="w-full flex items-center justify-center gap-2 bg-[#1A2E45]/80 hover:bg-[#C9A84C]/10 border border-[#C9A84C]/30 hover:border-[#C9A84C]/60 text-[#C9A84C] font-bold text-xs tracking-widest uppercase rounded-lg px-4 py-3 transition-all"
+                            >
+                                <MapIcon size={14} />
+                                View on Map
+                            </button>
                         </div>
                     </div>
                 </div>
