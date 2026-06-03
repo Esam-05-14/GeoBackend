@@ -214,6 +214,35 @@ export default function MapExplorer() {
         }
     }, [location.state]);
 
+    // --- NEW: MAP CONTROLS LOGIC ---
+    const handleZoomIn = () => mapRef.current?.zoomIn({ duration: 400 });
+    const handleZoomOut = () => mapRef.current?.zoomOut({ duration: 400 });
+    
+    const handleCenterAfroEurasia = () => {
+        // Flies to a wide shot capturing Europe, Africa, and Asia
+        mapRef.current?.flyTo({
+            center: [40.0, 30.0], // Longitude 40E, Latitude 30N
+            zoom: 2.2,            // Zoomed out to see the continents
+            duration: 2500,       // 2.5 seconds smooth flight
+            essential: true
+        });
+    };
+
+    const handleResetView = () => {
+        if (mapRef.current) {
+            // 1. Grab the exact coordinates the user is currently looking at
+            const currentCenter = mapRef.current.getCenter();
+            
+            // 2. Fly out to a "Regional" zoom level while keeping their current location centered
+            mapRef.current.flyTo({
+                center: [currentCenter.lng, currentCenter.lat],
+                zoom: 4.5, // Zoom level 4.5 is perfect for showing subcontinents/large countries
+                duration: 2000,
+                essential: true
+            });
+        }
+    };
+
     return (
         <div className="h-screen w-full overflow-hidden bg-[#0D1B2A] flex flex-col font-sans">
             
@@ -322,6 +351,40 @@ export default function MapExplorer() {
                         </Marker>
                     ))}
                 </Map>
+                {/* MAP CONTROLS (Bottom Left) */}
+                <div className="absolute left-6 bottom-8 z-20 flex flex-col gap-2">
+                    <button 
+                        onClick={handleZoomIn} 
+                        className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/50 hover:text-[#C9A84C] transition-all shadow-lg"
+                        title="Zoom In"
+                    >
+                        <Plus size={16} />
+                    </button>
+                    <button 
+                        onClick={handleZoomOut} 
+                        className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/50 hover:text-[#C9A84C] transition-all shadow-lg"
+                        title="Zoom Out"
+                    >
+                        <Minus size={16} />
+                    </button>
+                    
+                    <div className="h-[1px] w-9 bg-gradient-to-r from-transparent via-[#C9A84C]/30 to-transparent my-1"></div>
+                    
+                    <button 
+                        onClick={handleCenterAfroEurasia} 
+                        className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/50 hover:text-[#C9A84C] transition-all shadow-lg" 
+                        title="Find My Location"
+                    >
+                        <Crosshair size={16} />
+                    </button>
+                    <button 
+                        onClick={handleResetView} 
+                        className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/50 hover:text-[#C9A84C] transition-all shadow-lg" 
+                        title="Reset Global View"
+                    >
+                        <Layers size={16} />
+                    </button>
+                </div>
 
                 {/* ZOOM INDICATOR TO HELP USERS */}
                 <div className="absolute bottom-6 right-6 z-20 flex items-center gap-2 px-3 py-2 rounded-lg bg-[#0D1B2A]/80 border border-[#C9A84C]/15 backdrop-blur-md">
