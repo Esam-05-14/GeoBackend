@@ -63,6 +63,27 @@ export default function CollectionDetail() {
             return res.data;
         }
     });
+    
+    // Mutation to delete a fact
+    const deleteMutation = useMutation({
+        mutationFn: async (factId: number) => {
+            await axios.delete(`/api/saved-facts/${factId}`);
+        },
+        onMutate: async (deletedId) => {
+            // OPTIMISTIC UPDATE: Instantly remove the card from the screen
+            // so the user doesn't have to wait for the server response
+            setFacts((currentFacts) => currentFacts.filter(f => f.id !== deletedId));
+        },
+        onSuccess: () => {
+            // Once the server confirms, refresh the official data in the background
+            queryClient.invalidateQueries({ queryKey: ['collection', id] });
+        },
+        onError: () => {
+            alert('Failed to delete discovery. Please try again.');
+            // If it failed, refresh to bring the card back
+            queryClient.invalidateQueries({ queryKey: ['collection', id] });
+        }
+    });
 
     // Sync fetched facts to local state for drag-and-drop
     useEffect(() => {
@@ -129,7 +150,12 @@ export default function CollectionDetail() {
                                 key={fact.id} 
                                 fact={fact} 
                                 index={index} 
-                                onDelete={(id) => alert('Delete mutation goes here!')} 
+                                onDelete={(factId) => {
+                                    // Ask for confirmation before deleting
+                                    if (window.confirm('Are you sure you want to remove this discovery from your collection?')) {
+                                        deleteMutation.mutate(factId);
+                                    }
+                                }}
                             />
                         ))}
                     </SortableContext>

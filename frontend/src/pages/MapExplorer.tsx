@@ -1,45 +1,54 @@
-import { useState } from 'react';
-import Map, { Marker, type ViewStateChangeEvent } from 'react-map-gl/mapbox';
-import { Globe, Search, ChevronDown, Plus, Minus, Crosshair, Layers, X, Users, Landmark, Star, Scroll, Bookmark } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { useState, useRef, useEffect } from 'react';
+import Map, { Marker, type MapRef } from 'react-map-gl/mapbox';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import axios from '../axios'; // Your custom axios instance
-import { Link } from 'react-router-dom';
+import { Globe, Search, ChevronDown, Plus, Minus, Crosshair, Layers, X, Users, Landmark, Star, Scroll, Bookmark, Loader2 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import axios from '../axios';
+import 'mapbox-gl/dist/mapbox-gl.css';
 
-
-// Define the shape of our map data
 interface CityFact {
-    id: number;
+    id?: number;
     name: string;
     country: string;
     latitude: number;
     longitude: number;
-    population: string;
+    population?: string;
     photo: string;
     fact: string;
 }
 
-// Temporary dummy data until we connect to Laravel
-const DUMMY_CITIES: CityFact[] = [
-    {
-        id: 1, name: 'Paris', country: 'France', latitude: 48.8566, longitude: 2.3522, population: '2.1M residents',
-        photo: 'https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=700&auto=format&fit=crop&q=80',
-        fact: "Originally founded by Celtic Parisii tribes around 250 BC, it became a Roman city under Julius Caesar. The Eiffel Tower stood as the world's tallest man-made structure for 41 years."
-    },
-    {
-        id: 2, name: 'Rome', country: 'Italy', latitude: 41.9028, longitude: 12.4964, population: '2.8M residents',
-        photo: 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=700&auto=format&fit=crop&q=80',
-        fact: "Modern Rome has 280 fountains and more than 900 churches. It is the only city in the world to contain in its interior a whole state; the Vatican."
-    }
-];
-
 export default function MapExplorer() {
     const { user } = useAuth();
+    const mapRef = useRef<MapRef>(null);
+    
+    // UI State
     const [selectedCity, setSelectedCity] = useState<CityFact | null>(null);
-
     const [selectedCollectionId, setSelectedCollectionId] = useState<string>('');
+    
+    // Search State
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState<any[]>([]);
+    const [isSearching, setIsSearching] = useState(false);
 
-    // Fetch the user's collections from Laravel
+    const searchContainerRef = useRef<HTMLDivElement>(null);
+
+    // 2. Add the Click Outside listener
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            // If the click happened, and it was outside our search container...
+            if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+                setSearchResults([]); // Hide the dropdown!
+            }
+        };
+
+        // Attach the listener when the component loads
+        document.addEventListener('mousedown', handleClickOutside);
+        
+        // Clean it up when the component unmounts
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    // Fetch user's collections
     const { data: collections, isLoading: loadingCollections } = useQuery({
         queryKey: ['collections'],
         queryFn: async () => {
@@ -48,7 +57,7 @@ export default function MapExplorer() {
         }
     });
 
-    // The mutation to save a new fact to Laravel
+    // Save fact mutation
     const saveFactMutation = useMutation({
         mutationFn: async (factData: any) => {
             const response = await axios.post('/api/saved-facts', factData);
@@ -56,16 +65,84 @@ export default function MapExplorer() {
         },
         onSuccess: () => {
             alert('Discovery saved successfully! 🌍');
-            setSelectedCity(null); // Close the sidebar
+            setSelectedCity(null);
+            setSearchQuery('');
         },
         onError: (error: any) => {
             alert('Failed to save: ' + (error.response?.data?.message || error.message));
         }
     });
 
+    // --- 1. HANDLE SEARCH TYPING ---
+    useEffect(() => {
+        const delayDebounceFn = setTimeout(async () => {
+            if (searchQuery.length > 2) {
+                setIsSearching(true);
+                try {
+                    // Call Mapbox Geocoding API
+                    const res = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(searchQuery)}.json?access_token=${import.meta.env.VITE_MAPBOX_TOKEN}&types=place,region`);
+                    const data = await res.json();
+                    setSearchResults(data.features);
+                } catch (error) {
+                    console.error("Search failed:", error);
+                } finally {
+                    setIsSearching(false);
+                }
+            } else {
+                setSearchResults([]);
+            }
+        }, 500); // Wait 500ms after typing stops before searching
+
+        return () => clearTimeout(delayDebounceFn);
+    }, [searchQuery]);
+
+    // --- 2. HANDLE SEARCH RESULT CLICK ---
+    const handleSelectLocation = async (feature: any) => {
+        setSearchResults([]); // Hide dropdown
+        setSearchQuery(feature.text); // Fill input
+        
+        const [lng, lat] = feature.center;
+        const placeName = feature.place_name.split(', ');
+        const cityName = placeName[0];
+        const countryName = placeName[placeName.length - 1];
+
+        // Fly the map to the location!
+        mapRef.current?.flyTo({
+            center: [lng, lat],
+            zoom: 11,
+            duration: 2500, // 2.5 seconds smooth flight
+            essential: true
+        });
+
+        // Fetch real Wikipedia Data
+        try {
+            const wikiRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cityName)}`);
+            const wikiData = await wikiRes.json();
+
+            setSelectedCity({
+                name: cityName,
+                country: countryName,
+                latitude: lat,
+                longitude: lng,
+                population: 'Real data fetchable via API',
+                photo: wikiData.thumbnail?.source || 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=700&auto=format&fit=crop&q=80', // Fallback image
+                fact: wikiData.extract || `${cityName} is a beautiful location located in ${countryName}.`,
+            });
+        } catch (err) {
+            // Fallback if Wikipedia fails
+            setSelectedCity({
+                name: cityName,
+                country: countryName,
+                latitude: lat,
+                longitude: lng,
+                photo: 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=700&auto=format&fit=crop&q=80',
+                fact: `Discovered location: ${cityName}, ${countryName}.`,
+            });
+        }
+    };
+
     const handleSaveFact = () => {
         if (!selectedCity || !selectedCollectionId) return;
-
         saveFactMutation.mutate({
             collection_id: selectedCollectionId,
             city_name: selectedCity.name,
@@ -73,16 +150,9 @@ export default function MapExplorer() {
             longitude: selectedCity.longitude,
             fact_title: `Discovered: ${selectedCity.name}`,
             fact_snippet: selectedCity.fact,
-            display_order: 0 // Default order, we can update this later
+            display_order: 0
         });
     };
-    
-    // Mapbox starting viewport
-    const [viewState, setViewState] = useState({
-        longitude: 12.4964,
-        latitude: 45.0,
-        zoom: 3.5
-    });
 
     return (
         <div className="h-screen w-full overflow-hidden bg-[#0D1B2A] flex flex-col font-sans">
@@ -96,19 +166,43 @@ export default function MapExplorer() {
                     <span className="font-serif text-sm tracking-[0.2em] uppercase text-[#F5EDD6]">GeoDiscover</span>
                 </div>
 
-                {/* Search */}
-                <div className="flex items-center gap-3 px-4 py-2 bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/20 rounded-full">
-                    <Search size={14} color="rgba(201,168,76,0.6)" />
-                    <input 
-                        type="text" 
-                        placeholder="Search cities, landmarks…" 
-                        className="bg-transparent text-[#F5EDD6] text-sm outline-none w-[220px] placeholder:text-[#F5EDD6]/40"
-                    />
-                    <kbd className="text-xs px-1.5 py-0.5 rounded bg-[#C9A84C]/10 text-[#C9A84C]/60 border border-[#C9A84C]/20">⌘K</kbd>
+                {/* SEARCH BAR WITH DROPDOWN */}
+                <div className="relative" ref={searchContainerRef}>
+                    <div className="flex items-center gap-3 px-4 py-2 bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/20 rounded-full focus-within:border-[#C9A84C]/60 transition-colors">
+                        {isSearching ? <Loader2 size={14} className="animate-spin text-[#C9A84C]" /> : <Search size={14} color="rgba(201,168,76,0.6)" />}
+                        <input 
+                            type="text" 
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search anywhere in the world..." 
+                            className="bg-transparent text-[#F5EDD6] text-sm outline-none w-[260px] placeholder:text-[#F5EDD6]/40"
+                        />
+                        {searchQuery && (
+                            <button onClick={() => { setSearchQuery(''); setSearchResults([]); }} className="text-[#C9A84C]/50 hover:text-[#C9A84C]">
+                                <X size={14} />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Autocomplete Dropdown */}
+                    {searchResults.length > 0 && (
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-[#1A2E45]/95 backdrop-blur-xl border border-[#C9A84C]/30 rounded-xl overflow-hidden shadow-2xl z-50">
+                            {searchResults.map((result) => (
+                                <button 
+                                    key={result.id}
+                                    onClick={() => handleSelectLocation(result)}
+                                    className="w-full text-left px-4 py-3 hover:bg-[#C9A84C]/10 border-b border-[#C9A84C]/10 last:border-0 transition-colors flex flex-col"
+                                >
+                                    <span className="text-[#F5EDD6] text-sm font-medium">{result.text}</span>
+                                    <span className="text-[#F5EDD6]/50 text-xs">{result.place_name}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-4">
-                    <Link to='/collections' className="text-xs tracking-widest uppercase text-[#F5EDD6]/60 hover:text-[#F5EDD6] transition">My Collections</Link>
+                    <button className="text-xs tracking-widest uppercase text-[#F5EDD6]/60 hover:text-[#F5EDD6] transition">My Collections</button>
                     <div className="flex items-center gap-2 cursor-pointer">
                         <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${user?.name || 'U'}&backgroundColor=1A2E45&textColor=C9A84C`} className="w-8 h-8 rounded-full border border-[#C9A84C]/30" alt="Avatar"/>
                         <ChevronDown size={14} color="rgba(201,168,76,0.5)" />
@@ -119,48 +213,27 @@ export default function MapExplorer() {
             {/* MAP CONTAINER */}
             <div className="flex-1 relative">
                 <Map
-                    {...viewState}
-                    onMove={(evt: ViewStateChangeEvent) => setViewState(evt.viewState)}
-                    mapStyle="mapbox://styles/mapbox/dark-v11" // Standard dark theme map
+                    ref={mapRef}
+                    initialViewState={{ longitude: 12.4964, latitude: 45.0, zoom: 3.5 }}
+                    mapStyle="mapbox://styles/mapbox/dark-v11"
                     mapboxAccessToken={import.meta.env.VITE_MAPBOX_TOKEN}
                     style={{ width: '100%', height: '100%' }}
                 >
-                    {/* Render Markers */}
-                    {DUMMY_CITIES.map((city) => (
-                        <Marker 
-                            key={city.id} 
-                            longitude={city.longitude} 
-                            latitude={city.latitude} 
-                            anchor="bottom"
-                            onClick={(e) => {
-                                e.originalEvent.stopPropagation();
-                                setSelectedCity(city);
-                            }}
-                        >
-                            <div className="cursor-pointer flex flex-col items-center hover:scale-110 transition-transform">
+                    {/* Render a marker dynamically if a city is searched and selected */}
+                    {selectedCity && (
+                        <Marker longitude={selectedCity.longitude} latitude={selectedCity.latitude} anchor="bottom">
+                            <div className="flex flex-col items-center">
                                 <div className="relative">
-                                    {selectedCity?.id === city.id && <div className="pin-ripple"></div>}
-                                    <div className="pin-head" style={{ 
-                                        backgroundColor: selectedCity?.id === city.id ? '#E8C97A' : '#C9A84C',
-                                        boxShadow: selectedCity?.id === city.id ? '0 0 0 4px rgba(201,168,76,0.35), 0 0 20px rgba(201,168,76,0.5)' : ''
-                                    }}></div>
+                                    <div className="pin-ripple"></div>
+                                    <div className="pin-head" style={{ backgroundColor: '#E8C97A', boxShadow: '0 0 0 4px rgba(201,168,76,0.35), 0 0 20px rgba(201,168,76,0.5)' }}></div>
                                 </div>
-                                <div className={`mt-2 px-2 py-0.5 text-[0.6rem] tracking-widest whitespace-nowrap rounded-sm border ${selectedCity?.id === city.id ? 'bg-[#C9A84C] text-[#0D1B2A] border-[#C9A84C] font-bold' : 'bg-[#0D1B2A]/90 text-[#F5EDD6] border-[#C9A84C]/35'}`}>
-                                    {city.name}
+                                <div className="mt-2 px-2 py-0.5 text-[0.6rem] tracking-widest whitespace-nowrap rounded-sm border bg-[#C9A84C] text-[#0D1B2A] border-[#C9A84C] font-bold">
+                                    {selectedCity.name}
                                 </div>
                             </div>
                         </Marker>
-                    ))}
+                    )}
                 </Map>
-
-                {/* CONTROLS OVERLAY (Bottom Left) */}
-                <div className="absolute left-5 bottom-10 z-20 flex flex-col gap-2">
-                    <button className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/40 transition"><Plus size={16} /></button>
-                    <button className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/40 transition"><Minus size={16} /></button>
-                    <div className="h-[1px] w-9 bg-gradient-to-r from-transparent via-[#C9A84C]/30 to-transparent my-1"></div>
-                    <button className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/40 transition"><Crosshair size={16} /></button>
-                    <button className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/40 transition"><Layers size={16} /></button>
-                </div>
 
                 {/* DISCOVERY SIDEBAR */}
                 {selectedCity && (
@@ -174,7 +247,6 @@ export default function MapExplorer() {
                                     <div className="text-[0.6rem] tracking-[0.15em] text-[#C9A84C]/50 uppercase mb-1">{selectedCity.latitude.toFixed(4)}° N, {selectedCity.longitude.toFixed(4)}° E</div>
                                     <h2 className="font-serif text-2xl leading-none text-[#F5EDD6]">{selectedCity.name}<span className="text-base font-sans font-normal">, {selectedCity.country}</span></h2>
                                 </div>
-                                <span className="bg-gradient-to-br from-[#C9A84C] to-[#E8C97A] text-[#0D1B2A] text-[0.6rem] font-bold tracking-widest uppercase px-2 py-0.5 rounded-full">Europe</span>
                             </div>
                             
                             <button onClick={() => setSelectedCity(null)} className="absolute top-3 right-3 w-7 h-7 rounded-full bg-[#0D1B2A]/70 flex items-center justify-center text-[#F5EDD6]/60 border border-[#C9A84C]/20 hover:text-white transition">
@@ -183,20 +255,16 @@ export default function MapExplorer() {
                         </div>
 
                         <div className="p-5 flex-1 flex flex-col">
-                            {/* Meta pills */}
                             <div className="flex gap-2 mb-4 flex-wrap">
-                                <span className="text-xs px-2.5 py-1 rounded-full bg-[#C9A84C]/10 text-[#C9A84C] border border-[#C9A84C]/20 flex items-center gap-1"><Users size={12}/> {selectedCity.population}</span>
-                                <span className="text-xs px-2.5 py-1 rounded-full bg-[#C9A84C]/10 text-[#C9A84C] border border-[#C9A84C]/20 flex items-center gap-1"><Landmark size={12}/> Capital City</span>
-                                <span className="text-xs px-2.5 py-1 rounded-full bg-[#C9A84C]/10 text-[#C9A84C] border border-[#C9A84C]/20 flex items-center gap-1"><Star size={12}/> Heritage</span>
+                                <span className="text-xs px-2.5 py-1 rounded-full bg-[#C9A84C]/10 text-[#C9A84C] border border-[#C9A84C]/20 flex items-center gap-1"><Landmark size={12}/> Discovered Location</span>
                             </div>
 
                             <div className="h-[1px] bg-gradient-to-r from-transparent via-[#C9A84C]/30 to-transparent w-full mb-4"></div>
 
-                            {/* Fact text */}
                             <div className="mb-4">
                                 <div className="flex items-center gap-2 mb-2 text-[#C9A84C]">
                                     <Scroll size={14} />
-                                    <span className="text-xs tracking-widest uppercase text-[#F5EDD6]/40">Historical Fact</span>
+                                    <span className="text-xs tracking-widest uppercase text-[#F5EDD6]/40">Wikipedia Fact</span>
                                 </div>
                                 <p className="text-[#F5EDD6]/75 text-[0.82rem] leading-[1.7]">{selectedCity.fact}</p>
                             </div>
