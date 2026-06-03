@@ -32,7 +32,8 @@ class SavedFactController extends Controller
             "longitude" => "required|numeric",
             "fact_title" => "required|string|max:255",
             "fact_snippet" => "required|string|max:1000",
-            "display_order" => "required|integer", // Needed for your drag-and-drop
+            "display_order" => "required|integer",
+            "photo_url" => "nullable|string" // Needed for your drag-and-drop
         ]);
 
         $fact = SavedFact::create([
@@ -66,6 +67,8 @@ class SavedFactController extends Controller
             "longitude" => "sometimes|numeric",
             "fact_title" => "sometimes|string|max:255",
             "fact_snippet" => "sometimes|string|max:1000",
+            "photo_url" => "sometimes|string" 
+            
         ]);
 
         // CORRECT: Use ->update(), not ::update() on the instance

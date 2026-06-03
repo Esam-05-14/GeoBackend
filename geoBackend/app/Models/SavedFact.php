@@ -10,7 +10,7 @@ class SavedFact extends Model
     /** @use HasFactory<\Database\Factories\SavedFactFactory> */
     use HasFactory;
 
-    protected $fillable = ['collection_id', 'user_id', 'city_name', 'latitude', 'longitude', 'fact_title', 'fact_snippet', 'display_order'];
+    protected $fillable = ['collection_id', 'user_id', 'city_name', 'latitude', 'longitude', 'fact_title', 'fact_snippet', 'display_order', 'photo_url'];
 
     public function collections(){
         return $this->belongsTo(Collection::class);

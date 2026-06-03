@@ -20,6 +20,7 @@ return new class extends Migration
             $table->decimal("longitude");
             $table->string("fact_title");
             $table->text("fact_snippet");
+            $table->string("photo_url");
             $table->integer("display_order");
             $table->timestamps();
         });

@@ -174,7 +174,9 @@ export default function MapExplorer() {
 
             fact_snippet: selectedCity.fact,
 
-            display_order: 0
+            display_order: 0,
+
+            photo_url: selectedCity.photo
 
         });
 
