@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 import Map, { Marker, type MapRef } from 'react-map-gl/mapbox';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { Globe, Search, ChevronDown, Plus, Minus, Crosshair, Layers, X, Users, Landmark, Star, Scroll, Bookmark, Loader2 } from 'lucide-react';
+import { Globe, Search, ChevronDown, Plus, Minus, Crosshair, Layers, X, Users, Landmark, Star, Scroll, Bookmark, Loader2, Info } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import axios from '../axios';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import { Link } from 'react-router-dom';
 
 interface CityFact {
     id?: number;
@@ -21,30 +22,26 @@ export default function MapExplorer() {
     const { user } = useAuth();
     const mapRef = useRef<MapRef>(null);
     
-    // UI State
+    // UI & Map State
     const [selectedCity, setSelectedCity] = useState<CityFact | null>(null);
     const [selectedCollectionId, setSelectedCollectionId] = useState<string>('');
+    const [mapZoom, setMapZoom] = useState(3.5);
+    const [mapBounds, setMapBounds] = useState<{n: number, s: number, e: number, w: number} | null>(null);
     
     // Search State
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [isSearching, setIsSearching] = useState(false);
-
     const searchContainerRef = useRef<HTMLDivElement>(null);
 
-    // 2. Add the Click Outside listener
+    // Click Outside listener
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            // If the click happened, and it was outside our search container...
             if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
-                setSearchResults([]); // Hide the dropdown!
+                setSearchResults([]);
             }
         };
-
-        // Attach the listener when the component loads
         document.addEventListener('mousedown', handleClickOutside);
-        
-        // Clean it up when the component unmounts
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
@@ -55,6 +52,25 @@ export default function MapExplorer() {
             const response = await axios.get('/api/collections');
             return response.data;
         }
+    });
+
+    // --- NEW: DYNAMIC LANDMARK FETCHING ---
+    const { data: dynamicLandmarks, isFetching: loadingLandmarks } = useQuery({
+        queryKey: ['landmarks', mapBounds],
+        queryFn: async () => {
+            if (!mapBounds) return [];
+            // Wikipedia GeoSearch API: Top|Left|Bottom|Right
+            const url = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gsbbox=${mapBounds.n}|${mapBounds.w}|${mapBounds.s}|${mapBounds.e}&gslimit=15&format=json&origin=*`;
+            const res = await fetch(url);
+            const data = await res.json();
+            
+            // If the box is too large, Wiki throws an error. We fail gracefully.
+            if (data.error) return []; 
+            return data.query?.geosearch || [];
+        },
+        // ONLY fetch if we have bounds AND the user is zoomed in close enough (12+)
+        enabled: !!mapBounds && mapZoom >= 12, 
+        staleTime: 60000, // Cache local areas for 1 minute so panning back is instant
     });
 
     // Save fact mutation
@@ -73,13 +89,12 @@ export default function MapExplorer() {
         }
     });
 
-    // --- 1. HANDLE SEARCH TYPING ---
+    // HANDLE SEARCH TYPING
     useEffect(() => {
         const delayDebounceFn = setTimeout(async () => {
             if (searchQuery.length > 2) {
                 setIsSearching(true);
                 try {
-                    // Call Mapbox Geocoding API
                     const res = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(searchQuery)}.json?access_token=${import.meta.env.VITE_MAPBOX_TOKEN}&types=place,region`);
                     const data = await res.json();
                     setSearchResults(data.features);
@@ -91,67 +106,78 @@ export default function MapExplorer() {
             } else {
                 setSearchResults([]);
             }
-        }, 500); // Wait 500ms after typing stops before searching
-
+        }, 500);
         return () => clearTimeout(delayDebounceFn);
     }, [searchQuery]);
 
-    // --- 2. HANDLE SEARCH RESULT CLICK ---
+    // HANDLE SEARCH RESULT CLICK
     const handleSelectLocation = async (feature: any) => {
-        setSearchResults([]); // Hide dropdown
-        setSearchQuery(feature.text); // Fill input
+        setSearchResults([]);
+        setSearchQuery(feature.text);
         
         const [lng, lat] = feature.center;
         const placeName = feature.place_name.split(', ');
         const cityName = placeName[0];
         const countryName = placeName[placeName.length - 1];
 
-        // Fly the map to the location!
-        mapRef.current?.flyTo({
-            center: [lng, lat],
-            zoom: 11,
-            duration: 2500, // 2.5 seconds smooth flight
-            essential: true
-        });
+        mapRef.current?.flyTo({ center: [lng, lat], zoom: 13, duration: 2500, essential: true });
+        fetchWikipediaDetails(cityName, countryName, lat, lng);
+    };
 
-        // Fetch real Wikipedia Data
+    // --- NEW: HANDLE GHOST PIN CLICK ---
+    const handleLandmarkClick = (landmark: any) => {
+        mapRef.current?.flyTo({ center: [landmark.lon, landmark.lat], zoom: 14, duration: 1500, essential: true });
+        fetchWikipediaDetails(landmark.title, "Local Landmark", landmark.lat, landmark.lon);
+    };
+
+    // Helper to fetch the full Wikipedia summary
+    const fetchWikipediaDetails = async (title: string, country: string, lat: number, lng: number) => {
         try {
-            const wikiRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cityName)}`);
+            const wikiRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
             const wikiData = await wikiRes.json();
 
             setSelectedCity({
-                name: cityName,
-                country: countryName,
+                name: title,
+                country: country,
                 latitude: lat,
                 longitude: lng,
-                population: 'Real data fetchable via API',
-                photo: wikiData.thumbnail?.source || 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=700&auto=format&fit=crop&q=80', // Fallback image
-                fact: wikiData.extract || `${cityName} is a beautiful location located in ${countryName}.`,
+                population: 'N/A',
+                photo: wikiData.thumbnail?.source || 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=700&auto=format&fit=crop&q=80',
+                fact: wikiData.extract || `${title} is a notable location in this area.`,
             });
         } catch (err) {
-            // Fallback if Wikipedia fails
             setSelectedCity({
-                name: cityName,
-                country: countryName,
+                name: title,
+                country: country,
                 latitude: lat,
                 longitude: lng,
                 photo: 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=700&auto=format&fit=crop&q=80',
-                fact: `Discovered location: ${cityName}, ${countryName}.`,
+                fact: `Discovered location: ${title}.`,
             });
         }
     };
-
     const handleSaveFact = () => {
+
         if (!selectedCity || !selectedCollectionId) return;
+
         saveFactMutation.mutate({
+
             collection_id: selectedCollectionId,
+
             city_name: selectedCity.name,
+
             latitude: selectedCity.latitude,
+
             longitude: selectedCity.longitude,
+
             fact_title: `Discovered: ${selectedCity.name}`,
+
             fact_snippet: selectedCity.fact,
+
             display_order: 0
+
         });
+
     };
 
     return (
@@ -166,7 +192,7 @@ export default function MapExplorer() {
                     <span className="font-serif text-sm tracking-[0.2em] uppercase text-[#F5EDD6]">GeoDiscover</span>
                 </div>
 
-                {/* SEARCH BAR WITH DROPDOWN */}
+                {/* SEARCH BAR */}
                 <div className="relative" ref={searchContainerRef}>
                     <div className="flex items-center gap-3 px-4 py-2 bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/20 rounded-full focus-within:border-[#C9A84C]/60 transition-colors">
                         {isSearching ? <Loader2 size={14} className="animate-spin text-[#C9A84C]" /> : <Search size={14} color="rgba(201,168,76,0.6)" />}
@@ -184,7 +210,6 @@ export default function MapExplorer() {
                         )}
                     </div>
 
-                    {/* Autocomplete Dropdown */}
                     {searchResults.length > 0 && (
                         <div className="absolute top-full left-0 right-0 mt-2 bg-[#1A2E45]/95 backdrop-blur-xl border border-[#C9A84C]/30 rounded-xl overflow-hidden shadow-2xl z-50">
                             {searchResults.map((result) => (
@@ -202,7 +227,7 @@ export default function MapExplorer() {
                 </div>
 
                 <div className="flex items-center gap-4">
-                    <button className="text-xs tracking-widest uppercase text-[#F5EDD6]/60 hover:text-[#F5EDD6] transition">My Collections</button>
+                    <Link to='/collections' className="text-xs tracking-widest uppercase text-[#F5EDD6]/60 hover:text-[#F5EDD6] transition">My Collections</Link>
                     <div className="flex items-center gap-2 cursor-pointer">
                         <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${user?.name || 'U'}&backgroundColor=1A2E45&textColor=C9A84C`} className="w-8 h-8 rounded-full border border-[#C9A84C]/30" alt="Avatar"/>
                         <ChevronDown size={14} color="rgba(201,168,76,0.5)" />
@@ -218,10 +243,21 @@ export default function MapExplorer() {
                     mapStyle="mapbox://styles/mapbox/dark-v11"
                     mapboxAccessToken={import.meta.env.VITE_MAPBOX_TOKEN}
                     style={{ width: '100%', height: '100%' }}
+                    onMoveEnd={(e) => {
+                        // When the user STOPS dragging, update the bounds and zoom state
+                        setMapZoom(e.target.getZoom());
+                        const bounds = e.target.getBounds();
+                        setMapBounds({
+                            n: bounds.getNorth(),
+                            s: bounds.getSouth(),
+                            e: bounds.getEast(),
+                            w: bounds.getWest()
+                        });
+                    }}
                 >
-                    {/* Render a marker dynamically if a city is searched and selected */}
+                    {/* PRIMARY SELECTED MARKER */}
                     {selectedCity && (
-                        <Marker longitude={selectedCity.longitude} latitude={selectedCity.latitude} anchor="bottom">
+                        <Marker longitude={selectedCity.longitude} latitude={selectedCity.latitude} anchor="bottom" style={{ zIndex: 10 }}>
                             <div className="flex flex-col items-center">
                                 <div className="relative">
                                     <div className="pin-ripple"></div>
@@ -233,11 +269,41 @@ export default function MapExplorer() {
                             </div>
                         </Marker>
                     )}
+
+                    {/* DYNAMIC "GHOST" PINS FOR LOCAL LANDMARKS */}
+                    {mapZoom >= 12 && dynamicLandmarks?.map((landmark: any) => (
+                        <Marker key={landmark.pageid} longitude={landmark.lon} latitude={landmark.lat} anchor="center">
+                            <div 
+                                className="cursor-pointer group flex flex-col items-center opacity-70 hover:opacity-100 transition-opacity"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleLandmarkClick(landmark);
+                                }}
+                            >
+                                <div className="w-3 h-3 bg-white/80 border border-[#1A2E45] rounded-full shadow-[0_0_10px_rgba(255,255,255,0.3)] group-hover:scale-125 group-hover:bg-white transition-all"></div>
+                                <div className="mt-1 px-1.5 py-0.5 text-[0.55rem] tracking-widest whitespace-nowrap rounded bg-[#1A2E45]/90 text-[#F5EDD6] border border-[#F5EDD6]/20 hidden group-hover:block">
+                                    {landmark.title}
+                                </div>
+                            </div>
+                        </Marker>
+                    ))}
                 </Map>
+
+                {/* ZOOM INDICATOR TO HELP USERS */}
+                <div className="absolute bottom-6 right-6 z-20 flex items-center gap-2 px-3 py-2 rounded-lg bg-[#0D1B2A]/80 border border-[#C9A84C]/15 backdrop-blur-md">
+                    {loadingLandmarks ? (
+                        <Loader2 size={12} className="animate-spin text-[#C9A84C]" />
+                    ) : (
+                        <Info size={12} className={mapZoom >= 12 ? "text-[#C9A84C]" : "text-[#F5EDD6]/40"} />
+                    )}
+                    <span className="text-[0.65rem] tracking-widest uppercase text-[#F5EDD6]/60">
+                        {mapZoom >= 12 ? "Local landmarks discovered" : "Zoom in closer to discover local landmarks"}
+                    </span>
+                </div>
 
                 {/* DISCOVERY SIDEBAR */}
                 {selectedCity && (
-                    <div className="absolute right-6 top-6 bottom-6 w-[340px] z-30 bg-[#0D1B2A]/95 backdrop-blur-xl border border-[#C9A84C]/20 rounded-2xl overflow-y-auto no-scrollbar shadow-[0_32px_80px_rgba(0,0,0,0.5)] flex flex-col">
+                    <div className="absolute right-6 top-6 bottom-6 w-[340px] z-30 bg-[#0D1B2A]/95 backdrop-blur-xl border border-[#C9A84C]/20 rounded-2xl overflow-y-auto no-scrollbar shadow-[0_32px_80px_rgba(0,0,0,0.5)] flex flex-col animate-in slide-in-from-right duration-300">
                         <div className="relative">
                             <img src={selectedCity.photo} className="w-full h-[180px] object-cover" alt={selectedCity.name} />
                             <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0D1B2A]/95 to-transparent"></div>
