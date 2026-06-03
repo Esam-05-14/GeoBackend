@@ -5,7 +5,7 @@ import { Globe, Search, ChevronDown, Plus, Minus, Crosshair, Layers, X, Users, L
 import { useAuth } from '../contexts/AuthContext';
 import axios from '../axios';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 
 interface CityFact {
@@ -20,7 +20,14 @@ interface CityFact {
 }
 
 export default function MapExplorer() {
-    const { user } = useAuth();
+    const { user, logout } = useAuth();
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const navigate = useNavigate(); 
+
+    const handleLogout = async () => {
+        await logout();
+        navigate('/login');
+    };
     const mapRef = useRef<MapRef>(null);
     const location = useLocation();
     
@@ -263,7 +270,7 @@ export default function MapExplorer() {
                             type="text" 
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search anywhere in the world..." 
+                            placeholder="Search by city name..." 
                             className="bg-transparent text-[#F5EDD6] text-sm outline-none w-[260px] placeholder:text-[#F5EDD6]/40"
                         />
                         {searchQuery && (
@@ -289,12 +296,46 @@ export default function MapExplorer() {
                     )}
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <Link to='/collections' className="text-xs tracking-widest uppercase text-[#F5EDD6]/60 hover:text-[#F5EDD6] transition">My Collections</Link>
-                    <div className="flex items-center gap-2 cursor-pointer">
-                        <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${user?.name || 'U'}&backgroundColor=1A2E45&textColor=C9A84C`} className="w-8 h-8 rounded-full border border-[#C9A84C]/30" alt="Avatar"/>
-                        <ChevronDown size={14} color="rgba(201,168,76,0.5)" />
+                <div className="flex items-center gap-4 relative">
+                    <Link to="/collections" className="text-xs tracking-widest uppercase text-[#F5EDD6]/60 hover:text-[#F5EDD6] transition">
+                        My Collections
+                    </Link>
+                    
+                    {/* User Profile Clickable Area */}
+                    <div 
+                        className="flex items-center gap-2 cursor-pointer"
+                        onClick={() => setIsProfileOpen(!isProfileOpen)}
+                    >
+                        <img 
+                            src={user?.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.name || 'U'}&backgroundColor=1A2E45&textColor=C9A84C`} 
+                            className="w-8 h-8 rounded-full border border-[#C9A84C]/30 object-cover" 
+                            alt={user?.name || 'Explorer'}
+                        />
+                        <ChevronDown size={14} className={`text-[#C9A84C]/50 transition-transform ${isProfileOpen ? 'rotate-180' : ''}`} />
                     </div>
+
+                    {/* Dropdown Menu */}
+                    {isProfileOpen && (
+                        <div className="absolute top-full right-0 mt-3 w-48 bg-[#1A2E45]/95 backdrop-blur-xl border border-[#C9A84C]/30 rounded-xl overflow-hidden shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-200">
+                            <div className="px-4 py-3 border-b border-[#C9A84C]/10 bg-[#0D1B2A]/50">
+                                <p className="text-sm font-medium text-[#F5EDD6] truncate">{user?.name}</p>
+                                <p className="text-xs text-[#F5EDD6]/50 truncate">{user?.email}</p>
+                            </div>
+                            <div className="p-1">
+                                <button 
+                                    onClick={handleLogout}
+                                    className="w-full text-left px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 hover:text-red-300 rounded-lg transition-colors flex items-center gap-2"
+                                >
+                                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                        <polyline points="16 17 21 12 16 7"></polyline>
+                                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                                    </svg>
+                                    Sign Out
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </nav>
 
@@ -373,14 +414,14 @@ export default function MapExplorer() {
                     <button 
                         onClick={handleCenterAfroEurasia} 
                         className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/50 hover:text-[#C9A84C] transition-all shadow-lg" 
-                        title="Find My Location"
+                        title="Center of the Globe"
                     >
                         <Crosshair size={16} />
                     </button>
                     <button 
                         onClick={handleResetView} 
                         className="w-9 h-9 rounded-lg bg-[#0D1B2A]/90 backdrop-blur-md border border-[#C9A84C]/15 flex justify-center items-center text-[#F5EDD6] hover:bg-[#1A2E45]/90 hover:border-[#C9A84C]/50 hover:text-[#C9A84C] transition-all shadow-lg" 
-                        title="Reset Global View"
+                        title="Reset Regional View"
                     >
                         <Layers size={16} />
                     </button>

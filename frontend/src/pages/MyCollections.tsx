@@ -1,10 +1,19 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { Globe, Plus, MoreHorizontal, Map as MapIcon, FolderOpen, X, Loader2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Globe, Plus, MoreHorizontal, Map as MapIcon, FolderOpen, X, Loader2, ChevronDown } from 'lucide-react';
 import axios from '../axios';
+import { useAuth } from '../contexts/AuthContext';
 
 export default function MyCollections() {
+    const {user , logout} = useAuth();
+    const navigate = useNavigate();
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+    const handleLogout = async () => {
+        await logout();
+        navigate('/login');
+    };
     const queryClient = useQueryClient();
     
     // Modal State
@@ -57,8 +66,43 @@ export default function MyCollections() {
                     <Link to="/map" className="text-[0.78rem] tracking-wider text-[#F5EDD6]/55 px-3 py-1.5 hover:text-[#F5EDD6] transition flex items-center gap-2"><MapIcon size={14}/>Map</Link>
                     <Link to="/collections" className="text-[0.78rem] tracking-wider text-[#C9A84C] bg-[#C9A84C]/10 border border-[#C9A84C]/20 rounded-md px-3 py-1.5 flex items-center gap-2"><FolderOpen size={14}/>My Collections</Link>
                 </div>
-                <div className="w-8 h-8 rounded-full border border-[#C9A84C]/30 overflow-hidden">
-                    <img src="https://api.dicebear.com/7.x/initials/svg?seed=U&backgroundColor=1A2E45&textColor=C9A84C" alt="User" />
+                <div className="flex items-center gap-4 relative">
+                    
+                    {/* User Profile Clickable Area */}
+                    <div 
+                        className="flex items-center gap-2 cursor-pointer"
+                        onClick={() => setIsProfileOpen(!isProfileOpen)}
+                    >
+                        <img 
+                            src={user?.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.name || 'U'}&backgroundColor=1A2E45&textColor=C9A84C`} 
+                            className="w-8 h-8 rounded-full border border-[#C9A84C]/30 object-cover" 
+                            alt={user?.name || 'Explorer'}
+                        />
+                        <ChevronDown size={14} className={`text-[#C9A84C]/50 transition-transform ${isProfileOpen ? 'rotate-180' : ''}`} />
+                    </div>
+
+                    {/* Dropdown Menu */}
+                    {isProfileOpen && (
+                        <div className="absolute top-full right-0 mt-3 w-48 bg-[#1A2E45]/95 backdrop-blur-xl border border-[#C9A84C]/30 rounded-xl overflow-hidden shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-200">
+                            <div className="px-4 py-3 border-b border-[#C9A84C]/10 bg-[#0D1B2A]/50">
+                                <p className="text-sm font-medium text-[#F5EDD6] truncate">{user?.name}</p>
+                                <p className="text-xs text-[#F5EDD6]/50 truncate">{user?.email}</p>
+                            </div>
+                            <div className="p-1">
+                                <button 
+                                    onClick={handleLogout}
+                                    className="w-full text-left px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 hover:text-red-300 rounded-lg transition-colors flex items-center gap-2"
+                                >
+                                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                        <polyline points="16 17 21 12 16 7"></polyline>
+                                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                                    </svg>
+                                    Sign Out
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </nav>
 
